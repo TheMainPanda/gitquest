@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GitQuest — Learn Git by Playing an Adventure</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    background: #050810; color: #d6deeb; min-height: 100vh;
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+    background-image: radial-gradient(ellipse at 50% -20%, #12224d 0%, #050810 55%);
+  }
+  .wrap { width: 100%; max-width: 760px; }
+  header { text-align: center; margin-bottom: 18px; }
+  header h1 { font-size: 2rem; letter-spacing: 1px; }
+  header h1 .git { color: #f05133; }
+  header p { color: #7f8ba3; font-size: .9rem; margin-top: 6px; }
+  .hud {
+    display: flex; justify-content: space-between; align-items: center;
+    background: #0b1220; border: 1px solid #1e2a44; border-radius: 10px;
+    padding: 10px 14px; margin-bottom: 14px; font-size: .85rem;
+  }
+  .hud .bar { flex: 1; height: 8px; background: #16213a; border-radius: 99px; margin: 0 14px; overflow: hidden; }
+  .hud .bar i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg,#f05133,#ffb454); transition: width .5s; }
+  .term {
+    background: #0a0f1c; border: 1px solid #1e2a44; border-radius: 12px;
+    padding: 22px; min-height: 380px; box-shadow: 0 24px 60px rgba(0,0,0,.5);
+  }
+  .dots { display: flex; gap: 7px; margin-bottom: 16px; }
+  .dots i { width: 11px; height: 11px; border-radius: 50%; display: block; }
+  .dots i:nth-child(1){background:#ff5f57}.dots i:nth-child(2){background:#febc2e}.dots i:nth-child(3){background:#28c840}
+  #sceneTitle { color: #ffb454; font-size: .8rem; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 10px; }
+  #story { font-size: 1.02rem; line-height: 1.65; color: #c9d4e8; margin-bottom: 16px; white-space: pre-line; }
+  #cmd {
+    display: none; background: #0f1f16; border: 1px solid #1d4d2e; color: #7ee787;
+    border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; font-size: .95rem;
+  }
+  #cmd::before { content: "$ "; color: #3fb950; font-weight: 700; }
+  #feedback { display: none; border-left: 3px solid #ffb454; background: #171208; color: #f0d9a8;
+    padding: 12px 14px; border-radius: 0 8px 8px 0; margin-bottom: 16px; line-height: 1.55; font-size: .93rem; }
+  #feedback.good { border-color: #3fb950; background: #0d1a10; color: #b7f0c0; }
+  .choices { display: grid; gap: 10px; }
+  .choices button {
+    text-align: left; background: #101a30; color: #d6deeb; border: 1px solid #26365c;
+    padding: 13px 16px; border-radius: 10px; cursor: pointer; font: inherit; font-size: .95rem;
+    transition: transform .08s, border-color .15s, background .15s;
+  }
+  .choices button:hover { border-color: #f05133; background: #14213f; transform: translateX(3px); }
+  .choices button:disabled { opacity: .45; cursor: default; transform: none; }
+  .choices button.right { border-color: #3fb950; background: #0d2413; }
+  .choices button.wrong { border-color: #f85149; background: #2a0f0e; }
+  #nextBtn {
+    display: none; margin-top: 16px; background: #f05133; color: #fff; border: none;
+    padding: 12px 26px; border-radius: 10px; font: inherit; font-weight: 700; cursor: pointer;
+  }
+  #nextBtn:hover { background: #d63f24; }
+  .badge { text-align: center; padding: 14px 0 4px; }
+  .badge .medal { font-size: 3.4rem; }
+  footer { text-align: center; color: #55617a; font-size: .78rem; margin-top: 16px; }
+  .cmdlist { text-align: left; margin: 12px auto 4px; max-width: 520px; line-height: 1.9; color: #7ee787; font-size: .9rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span class="git">Git</span>Quest</h1>
+    <p>An interactive adventure that teaches real Git &amp; open-source skills — one quest at a time.</p>
+  </header>
+
+  <div class="hud">
+    <span>⭐ Karma <strong id="karma">0</strong></span>
+    <div class="bar"><i id="progress"></i></div>
+    <span>Quest <strong id="step">0 / 8</strong></span>
+  </div>
+
+  <div class="term">
+    <div class="dots"><i></i><i></i><i></i></div>
+    <div id="sceneTitle"></div>
+    <div id="story"></div>
+    <div id="cmd"></div>
+    <div id="feedback"></div>
+    <div class="choices" id="choices"></div>
+    <button id="nextBtn">Continue →</button>
+  </div>
+
+  <footer>Built during MLH Global Hack Week: Open Source Week · MIT License · No servers, no tracking — just one HTML file.</footer>
+</div>
+
+<script>
+const scenes = [
+  {
+    title: "Quest 1 · The Distant Repository",
+    story: "You arrive in the land of Open Source. On a hill stands a legendary project — the Codex — maintained by strangers from every corner of the world. You want to contribute, but the project lives far away on GitHub.\n\nHow do you bring a copy of the project onto your own machine?",
+    choices: [
+      { text: "Download a ZIP of the project from the website", cmd: null, good: false,
+        why: "A ZIP gives you the files, but no history and no way to send your changes back. Contributors need the full repository — with its past, branches and future." },
+      { text: "Clone the repository", cmd: "git clone https://github.com/world/codex.git", good: true,
+        why: "git clone copies the whole repository — every file, every past commit, every branch — and remembers where it came from (the 'origin' remote). This is how every contribution begins." },
+      { text: "Ask a maintainer to email you the files", cmd: null, good: false,
+        why: "Open source runs on tools, not email attachments. Maintainers expect you to arrive with your own clone of the repo." }
+    ]
+  },
+  {
+    title: "Quest 2 · The Messy Workshop",
+    story: "Inside your fresh clone you start experimenting. You edited two files, created a new one, and deleted another. It's getting messy — you no longer remember exactly what you changed.\n\nWhich command shows you the current state of your workshop?",
+    choices: [
+      { text: "git history --show-everything", cmd: null, good: false,
+        why: "That command doesn't exist. When in doubt, the real Git commands are shorter than you fear." },
+      { text: "git log", cmd: null, good: false,
+        why: "git log shows the past — commits that already happened. Useful, but it won't tell you about your uncommitted mess right now." },
+      { text: "git status", cmd: "git status", good: true,
+        why: "git status is your compass: it lists modified, new and deleted files, and tells you what is staged for the next commit. Run it constantly — real developers do." }
+    ]
+  },
+  {
+    title: "Quest 3 · Seal the Scroll",
+    story: "You fixed a real bug — the login page no longer crashes! Now you must preserve this moment in the project's history so it is never lost, with a message explaining the fix.\n\nWhat are the two steps?",
+    choices: [
+      { text: "Stage the changed files, then commit them with a message", cmd: "git add login.html\ngit commit -m \"Fix login page crash\"", good: true,
+        why: "A commit is built in two moves: git add chooses what goes into the snapshot (the staging area), and git commit seals it into history with your message. Small, clear commits are the heartbeat of open source." },
+      { text: "Just save the files — Ctrl+S is enough", cmd: null, good: false,
+        why: "Saving only changes your disk. If your laptop dies tonight, the fix dies with it. Commits are the save-points of a project." },
+      { text: "git push — send it all right away", cmd: null, good: false,
+        why: "git push uploads commits that already exist. Nothing is committed yet, so there is nothing to push." }
+    ]
+  },
+  {
+    title: "Quest 4 · The Parallel Path",
+    story: "You have a bold idea for a new feature — but it might break everything. The main path (the 'main' branch) must stay safe and working for everyone.\n\nHow do you experiment without endangering main?",
+    choices: [
+      { text: "Work directly on main and hope for the best", cmd: null, good: false,
+        why: "Hope is not a strategy. A broken main blocks every contributor on the project." },
+      { text: "Copy the whole folder to codex-backup-v2-final", cmd: null, good: false,
+        why: "Folder copies multiply into chaos (we've all seen 'final_v2_REAL'). Git has a built-in, elegant answer for parallel work." },
+      { text: "Create a branch and switch to it", cmd: "git switch -c feature/dark-mode", good: true,
+        why: "A branch is a parallel timeline: cheap, instant, and safe. You can break everything here — main never feels a thing. Features, fixes and experiments all live on branches first." }
+    ]
+  },
+  {
+    title: "Quest 5 · Send Word to the Kingdom",
+    story: "Your dark-mode feature is finished on your branch and committed. The code still lives only on your laptop. The kingdom (GitHub) must receive it.\n\nWhat do you do?",
+    choices: [
+      { text: "git push, sending your branch to origin", cmd: "git push -u origin feature/dark-mode", good: true,
+        why: "git push uploads your commits to the remote. The -u flag links your local branch to the remote one, so future pushes are just 'git push'. Now the whole world can see your work." },
+      { text: "git commit again, louder this time", cmd: null, good: false,
+        why: "Commits are local history. No amount of committing sends anything to GitHub — that's push's job." },
+      { text: "Open an issue saying 'I made a feature, trust me'", cmd: null, good: false,
+        why: "In open source, code speaks. An issue can discuss an idea, but the contribution itself must arrive as pushed code." }
+    ]
+  },
+  {
+    title: "Quest 6 · The Formal Proposal",
+    story: "Your branch is on GitHub. Now you want your dark mode to become part of the official project. You need to formally propose merging your branch into main, so maintainers can review every line.\n\nThis proposal is called a…",
+    choices: [
+      { text: "Pull Request (PR)", cmd: "Open a Pull Request: feature/dark-mode → main", good: true,
+        why: "A Pull Request is the heart of open-source collaboration: it shows the diff, invites review and discussion, runs automated checks, and only then merges. Your first merged PR is a rite of passage." },
+      { text: "Force-push directly into main", cmd: null, good: false,
+        why: "Pushing straight into a shared main bypasses review — on most projects it's blocked, and everywhere it's bad manners." },
+      { text: "Star the repository and wait", cmd: null, good: false,
+        why: "Stars are appreciation, not proposals. Nothing merges until a PR is opened and approved." }
+    ]
+  },
+  {
+    title: "Quest 7 · The Clash of Two Scribes",
+    story: "Disaster! While you edited the homepage banner, a maintainer changed the same lines. Git refuses to merge: CONFLICT.\n\nInside the file you find markers:\n<<<<<<< HEAD\nWelcome, travellers!\n=======\nWelcome, adventurers!\n>>>>>>> feature/dark-mode\n\nHow do you resolve the clash?",
+    choices: [
+      { text: "Delete the file and start over", cmd: null, good: false,
+        why: "Nuclear options lose everyone's work. Conflicts look scary but are routine — maintainers resolve them daily." },
+      { text: "Edit the file to the final text you want, remove all markers, then add and commit", cmd: "git add index.html\ngit commit", good: true,
+        why: "A conflict is just Git asking a human to decide. You edit the file into its true final form, delete the <<<<<<< ======= >>>>>>> markers, then stage and commit to seal the resolution." },
+      { text: "Choose whichever side has more lines", cmd: null, good: false,
+        why: "Line count is not correctness. Someone must read both versions and craft the right combined result — that's you." }
+    ]
+  },
+  {
+    title: "Quest 8 · The Release Festival",
+    story: "Your PR is merged! The project is about to ship version 1.0 — a moment future contributors should be able to find forever in the project's history.\n\nHow do you mark this exact commit as the v1.0 release point?",
+    choices: [
+      { text: "Rename the repository folder to codex-v1.0", cmd: null, good: false,
+        why: "Folder names are cosmetics. Git can label history itself, precisely and permanently." },
+      { text: "Write 'VERSION 1.0' in the README and commit", cmd: null, good: false,
+        why: "A README note is fine documentation, but it isn't a navigable marker in history." },
+      { text: "Tag the commit", cmd: "git tag -a v1.0 -m \"First stable release\"\ngit push origin v1.0", good: true,
+        why: "A tag is a permanent name pinned to one commit — releases, milestones and versions all use them. Anyone can now check out exactly v1.0, forever. The festival is complete!" }
+    ]
+  }
+];
+
+let idx = 0, karma = 0, answered = false;
+const $ = id => document.getElementById(id);
+
+function render() {
+  answered = false;
+  const s = scenes[idx];
+  $('sceneTitle').textContent = s.title;
+  $('story').textContent = s.story;
+  $('cmd').style.display = 'none';
+  $('feedback').style.display = 'none';
+  $('nextBtn').style.display = 'none';
+  $('step').textContent = (idx + 1) + ' / ' + scenes.length;
+  $('progress').style.width = (idx / scenes.length * 100) + '%';
+  const box = $('choices'); box.innerHTML = '';
+  s.choices.forEach(c => {
+    const b = document.createElement('button');
+    b.textContent = c.text;
+    b.onclick = () => pick(c, b);
+    box.appendChild(b);
+  });
+}
+
+function pick(c, btn) {
+  if (answered) return;
+  answered = true;
+  const s = scenes[idx];
+  document.querySelectorAll('.choices button').forEach(b => b.disabled = true);
+  btn.classList.add(c.good ? 'right' : 'wrong');
+  if (c.good) {
+    karma += 10;
+    if (s.choices.find(x => x.good).cmd) {
+      $('cmd').textContent = s.choices.find(x => x.good).cmd;
+      $('cmd').style.display = 'block';
+    }
+  } else {
+    karma = Math.max(0, karma - 3);
+    const right = s.choices.find(x => x.good);
+    if (right.cmd) { $('cmd').textContent = right.cmd; $('cmd').style.display = 'block'; }
+  }
+  $('karma').textContent = karma;
+  const fb = $('feedback');
+  fb.textContent = (c.good ? '✔ ' : '✘ ') + c.why;
+  fb.className = c.good ? 'good' : '';
+  fb.style.display = 'block';
+  $('nextBtn').textContent = idx === scenes.length - 1 ? 'Finish the quest 🏆' : 'Continue →';
+  $('nextBtn').style.display = 'inline-block';
+}
+
+$('nextBtn').onclick = () => {
+  idx++;
+  if (idx < scenes.length) { render(); return; }
+  $('sceneTitle').textContent = 'Quest Complete';
+  $('step').textContent = scenes.length + ' / ' + scenes.length;
+  $('progress').style.width = '100%';
+  $('cmd').style.display = 'none';
+  $('feedback').style.display = 'none';
+  $('nextBtn').style.display = 'none';
+  $('choices').innerHTML = '';
+  const learned = scenes.map(s => s.choices.find(c => c.good).cmd).filter(Boolean)
+    .map(c => c.split('\n')[0]).join('<br>');
+  $('story').innerHTML = '';
+  const div = document.createElement('div');
+  div.innerHTML = '<div class="badge"><div class="medal">🏆</div>' +
+    '<p style="font-size:1.1rem;line-height:1.6">You are now an <strong>Open Source Contributor</strong>!<br>Final karma: <strong>' + karma + '</strong> / 80</p>' +
+    '<p style="margin-top:10px;color:#7f8ba3">The commands you mastered on this quest:</p>' +
+    '<div class="cmdlist">' + learned + '</div>' +
+    '<p style="margin-top:12px;color:#7f8ba3">Your next real quest: find a project you love on GitHub, look for a "good first issue", and repeat exactly what you did here.</p></div>';
+  $('story').appendChild(div);
+};
+
+render();
+</script>
+</body>
+</html>
